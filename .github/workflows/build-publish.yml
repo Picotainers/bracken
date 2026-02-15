@@ -1,4 +1,4 @@
-name: Build and Publish Distroless bracken
+name: Build and Publish bracken
 
 on:
   push:

@@ -1,5 +1,5 @@
 # bracken
-Small, distroless-when-possible container for `bracken`.
+Small compatibility-focused container for `bracken`.
 
 ## how to use
 ```bash
