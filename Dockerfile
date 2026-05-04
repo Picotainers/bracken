@@ -1,34 +1,45 @@
 # syntax=docker/dockerfile:1
-# Compatibility-first template for bracken.
-# Installs package from Bioconda and copies the full conda runtime to avoid missing libs/interpreters.
 
-FROM mambaorg/micromamba:2.0.5-debian12-slim AS builder
+FROM debian:bookworm-slim AS builder
 
-RUN micromamba install -y -n base -c conda-forge -c bioconda \
-    bracken \
-    && micromamba clean --all --yes
+ARG BRACKEN_VERSION=v2.9
 
-# Resolve a runnable command for this package.
-# Prefer exact match, then underscore variant, then prefix match.
-RUN set -eux; \
-    BIN=""; \
-    if [ -x "/opt/conda/bin/bracken" ]; then BIN="/opt/conda/bin/bracken"; fi; \
-    if [ -z "$BIN" ]; then CAND="/opt/conda/bin/$(echo bracken | tr '-' '_')"; [ -x "$CAND" ] && BIN="$CAND" || true; fi; \
-    if [ -z "$BIN" ]; then BIN="$(find /opt/conda/bin -maxdepth 1 -type f -perm -111 -name 'bracken*' | head -n1 || true)"; fi; \
-    test -n "$BIN"; \
-    printf '%s\n' "$BIN" > /tmp/tool-entry-path
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        git \
+        g++ \
+        make \
+        python3 \
+        perl \
+        bash \
+    && rm -rf /var/lib/apt/lists/*
 
-FROM mambaorg/micromamba:2.0.5-debian12-slim
+RUN git clone --depth 1 --branch "${BRACKEN_VERSION}" https://github.com/jenniferlu717/Bracken.git /src
 
-COPY --from=builder /opt/conda /opt/conda
-COPY --from=builder /tmp/tool-entry-path /tmp/tool-entry-path
+WORKDIR /src
+RUN bash install_bracken.sh \
+    && test -x /src/bracken \
+    && test -x /src/bracken-build \
+    && test -x /src/src/kmer2read_distr
 
-USER root
-ENV PATH="/opt/conda/bin:${PATH}"
-ENV LD_LIBRARY_PATH="/opt/conda/lib:/opt/conda/lib64"
-RUN set -eux; \
-    BIN="$(cat /tmp/tool-entry-path)"; \
-    printf '#!/usr/bin/env bash\nexec "%s" "$@"\n' "$BIN" > /usr/local/bin/bracken
-RUN chmod +x /usr/local/bin/bracken && rm -f /tmp/tool-entry-path
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        bash \
+        perl \
+        python3 \
+        python-is-python3 \
+        libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /src /opt/bracken
+
+RUN ln -s /opt/bracken/bracken /usr/local/bin/bracken \
+    && ln -s /opt/bracken/bracken-build /usr/local/bin/bracken-build \
+    && ln -s /opt/bracken/src/kmer2read_distr /usr/local/bin/kmer2read_distr
+
 WORKDIR /data
-ENTRYPOINT ["/usr/local/bin/bracken"]
+CMD ["bracken", "-h"]

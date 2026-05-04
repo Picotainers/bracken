@@ -1,7 +1,18 @@
 # bracken
-Small compatibility-focused container for `bracken`.
+Source-built `bracken` container.
 
-## how to use
+## Quick Usage
+
 ```bash
-docker run --rm -v "$(pwd):/data" picotainers/bracken:latest --help
+# Pull the image
+docker pull docker.io/picotainers/bracken:latest
+
+# Run the tool
+docker run --rm docker.io/picotainers/bracken:latest bracken -h
+```
+
+## Additional Example
+
+```bash
+docker run --rm -v "$(pwd):/data" docker.io/picotainers/bracken:latest bracken -h
 ```
